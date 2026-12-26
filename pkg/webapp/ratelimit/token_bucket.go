@@ -13,7 +13,8 @@ type TokenBucketOptions struct {
 	QueueLimit           int
 	ReplenishmentPeriod  time.Duration
 	TokensPerPeriod      int
-	AutoReplenishment    bool
+	// AutoReplenishment is retained for compatibility. Tokens refill lazily in TryAcquire.
+	AutoReplenishment bool
 }
 
 // TokenBucketLimiter 令牌桶限流器
@@ -36,10 +37,6 @@ func NewTokenBucketLimiter(options *TokenBucketOptions) *TokenBucketLimiter {
 			lastRefill time.Time
 		}),
 		options: options,
-	}
-
-	if options.AutoReplenishment {
-		go limiter.autoRefill()
 	}
 
 	return limiter
@@ -90,16 +87,4 @@ func (l *TokenBucketLimiter) refill(bucket *struct {
 	tokens := float64(elapsed) * float64(l.options.TokensPerPeriod) / float64(l.options.ReplenishmentPeriod)
 	bucket.tokens = math.Min(float64(l.options.TokenLimit), bucket.tokens+tokens)
 	bucket.lastRefill = now
-}
-
-func (l *TokenBucketLimiter) autoRefill() {
-	ticker := time.NewTicker(l.options.ReplenishmentPeriod)
-	for range ticker.C {
-		l.mu.Lock()
-		now := time.Now()
-		for _, bucket := range l.buckets {
-			l.refill(bucket, now)
-		}
-		l.mu.Unlock()
-	}
 }

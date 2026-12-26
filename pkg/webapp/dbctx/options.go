@@ -3,6 +3,7 @@ package dbctx
 import (
 	"database/sql"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/xiaohangshu-dev/go-workit/pkg/db"
 	"github.com/xiaohangshu-dev/go-workit/pkg/db/mysqlx"
 	"github.com/xiaohangshu-dev/go-workit/pkg/db/pgsqlx"
@@ -53,21 +54,27 @@ func (d *Options) UseMySQL(instanceName string, fn func(*mysqlx.Options)) *Optio
 	if instanceName == "default" {
 		// 单库，第一次注册 default，提供不带 name 的数据库
 		d.container = append(d.container,
-			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 				return mysqlx.NewClient(lc, opts, logger)
 			}),
+			fx.Provide(func(conn *sqlx.DB) *sql.DB { return conn.DB }),
 		)
 	} else {
 		// 多库，或显式传名字的数据库，使用 name 标签
 		d.container = append(d.container,
 			fx.Provide(
 				fx.Annotate(
-					func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+					func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 						return mysqlx.NewClient(lc, opts, logger)
 					},
 					fx.ResultTags(`name:"`+instanceName+`"`),
 				),
 			),
+			fx.Provide(fx.Annotate(
+				func(conn *sqlx.DB) *sql.DB { return conn.DB },
+				fx.ParamTags(`name:"`+instanceName+`"`),
+				fx.ResultTags(`name:"`+instanceName+`"`),
+			)),
 		)
 	}
 
@@ -103,21 +110,27 @@ func (d *Options) UsePostgresSQL(instanceName string, fn func(*pgsqlx.Options)) 
 	if instanceName == "default" {
 		// 单库，第一次注册 default，提供不带 name 的数据库
 		d.container = append(d.container,
-			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 				return pgsqlx.NewClient(lc, opts, logger)
 			}),
+			fx.Provide(func(conn *sqlx.DB) *sql.DB { return conn.DB }),
 		)
 	} else {
 		// 多库，或显式传名字的数据库，使用 name 标签
 		d.container = append(d.container,
 			fx.Provide(
 				fx.Annotate(
-					func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+					func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 						return pgsqlx.NewClient(lc, opts, logger)
 					},
 					fx.ResultTags(`name:"`+instanceName+`"`),
 				),
 			),
+			fx.Provide(fx.Annotate(
+				func(conn *sqlx.DB) *sql.DB { return conn.DB },
+				fx.ParamTags(`name:"`+instanceName+`"`),
+				fx.ResultTags(`name:"`+instanceName+`"`),
+			)),
 		)
 	}
 
@@ -152,21 +165,27 @@ func (d *Options) UseSQLServer(instanceName string, fn func(*sqlserverx.Options)
 	if instanceName == "default" {
 		// 单库，第一次注册 default，提供不带 name 的数据库
 		d.container = append(d.container,
-			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 				return sqlserverx.NewClient(lc, opts, logger)
 			}),
+			fx.Provide(func(conn *sqlx.DB) *sql.DB { return conn.DB }),
 		)
 	} else {
 		// 多库，或显式传名字的数据库，使用 name 标签
 		d.container = append(d.container,
 			fx.Provide(
 				fx.Annotate(
-					func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+					func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 						return sqlserverx.NewClient(lc, opts, logger)
 					},
 					fx.ResultTags(`name:"`+instanceName+`"`),
 				),
 			),
+			fx.Provide(fx.Annotate(
+				func(conn *sqlx.DB) *sql.DB { return conn.DB },
+				fx.ParamTags(`name:"`+instanceName+`"`),
+				fx.ResultTags(`name:"`+instanceName+`"`),
+			)),
 		)
 	}
 
@@ -201,21 +220,27 @@ func (d *Options) UseSQLite(instanceName string, fn func(*sqlitex.Options)) *Opt
 	if instanceName == "default" {
 		// 单库，第一次注册 default，提供不带 name 的数据库
 		d.container = append(d.container,
-			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+			fx.Provide(func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 				return sqlitex.NewClient(lc, opts, logger)
 			}),
+			fx.Provide(func(conn *sqlx.DB) *sql.DB { return conn.DB }),
 		)
 	} else {
 		// 多库，或显式传名字的数据库，使用 name 标签
 		d.container = append(d.container,
 			fx.Provide(
 				fx.Annotate(
-					func(lc fx.Lifecycle, logger *zap.Logger) *sql.DB {
+					func(lc fx.Lifecycle, logger *zap.Logger) *sqlx.DB {
 						return sqlitex.NewClient(lc, opts, logger)
 					},
 					fx.ResultTags(`name:"`+instanceName+`"`),
 				),
 			),
+			fx.Provide(fx.Annotate(
+				func(conn *sqlx.DB) *sql.DB { return conn.DB },
+				fx.ParamTags(`name:"`+instanceName+`"`),
+				fx.ResultTags(`name:"`+instanceName+`"`),
+			)),
 		)
 	}
 

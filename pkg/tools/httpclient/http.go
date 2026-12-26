@@ -85,6 +85,7 @@ func NewClient(options *Options) *Client {
 		options = NewOptions()
 	}
 	options.normalize()
+	options.Retry.normalize()
 
 	c := &Client{
 		options: options,
@@ -150,7 +151,22 @@ func (c *Client) doRequest(req *http.Request, result any, allowedStatuses ...int
 			}
 		}
 
-		resp, err := c.client.Do(req)
+		attemptReq := req
+		if attempt > 0 {
+			attemptReq = req.Clone(req.Context())
+			if req.Body != nil && req.Body != http.NoBody {
+				if req.GetBody == nil {
+					return nil, fmt.Errorf("http: cannot retry %s %s because request body cannot be replayed", req.Method, req.URL.String())
+				}
+				body, err := req.GetBody()
+				if err != nil {
+					return nil, fmt.Errorf("http: recreate request body for %s %s failed: %w", req.Method, req.URL.String(), err)
+				}
+				attemptReq.Body = body
+			}
+		}
+
+		resp, err := c.client.Do(attemptReq)
 		if err != nil {
 			lastErr = err
 			if c.circuitBreaker != nil {
@@ -158,8 +174,6 @@ func (c *Client) doRequest(req *http.Request, result any, allowedStatuses ...int
 			}
 			continue
 		}
-		defer resp.Body.Close()
-
 		// 检查状态码
 		statusOK := true
 		if len(allowedStatuses) > 0 {
@@ -176,6 +190,7 @@ func (c *Client) doRequest(req *http.Request, result any, allowedStatuses ...int
 
 		if !statusOK {
 			body, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
 			lastErr = fmt.Errorf("http: %s %s returned %d: %s", req.Method, req.URL.String(), resp.StatusCode, string(body))
 
 			// 判断是否需要重试
@@ -196,9 +211,11 @@ func (c *Client) doRequest(req *http.Request, result any, allowedStatuses ...int
 
 		if result != nil {
 			if err := json.NewDecoder(resp.Body).Decode(result); err != nil {
+				_ = resp.Body.Close()
 				return resp, fmt.Errorf("http: decode response from %s %s failed: %w", req.Method, req.URL.String(), err)
 			}
 		}
+		_ = resp.Body.Close()
 		return resp, nil
 	}
 

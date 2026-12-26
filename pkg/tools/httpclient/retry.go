@@ -14,7 +14,7 @@ type RetryOptions struct {
 	BaseDelay time.Duration
 	// MaxDelay 最大延迟
 	MaxDelay time.Duration
-	// RetryOn 触发重试的 HTTP 状态码，为空时重试所有 4xx/5xx
+	// RetryOn 触发重试的 HTTP 状态码；为空时使用 408、429、500、502、503。
 	RetryOn []int
 }
 

@@ -149,12 +149,19 @@ func (webapp *WebApplication) Run(params ...string) {
 
 		// HTTP 生命周期管理
 		fx.Invoke(func(lc fx.Lifecycle, shutdowner fx.Shutdowner, logger *zap.Logger) {
+			var listener net.Listener
 			lc.Append(fx.Hook{
 				OnStart: func(ctx context.Context) error {
+					var err error
+					listener, err = net.Listen("tcp", webapp.server.Addr)
+					if err != nil {
+						return fmt.Errorf("listen HTTP on %s: %w", webapp.server.Addr, err)
+					}
+
+					logger.Info("HTTP server starting",
+						zap.String("port", webapp.ServerOptions.HttpPort))
 					go func() {
-						logger.Info("HTTP server starting",
-							zap.String("port", webapp.ServerOptions.HttpPort))
-						if err := webapp.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+						if err := webapp.server.Serve(listener); err != nil && err != http.ErrServerClosed {
 							logger.Error("HTTP server error", zap.Error(err))
 							_ = shutdowner.Shutdown()
 						}
@@ -176,18 +183,18 @@ func (webapp *WebApplication) Run(params ...string) {
 				return grpc.NewServer()
 			}),
 			fx.Invoke(func(lc fx.Lifecycle, shutdowner fx.Shutdowner, logger *zap.Logger, grpcSrv *grpc.Server) {
+				var listener net.Listener
 				lc.Append(fx.Hook{
 					OnStart: func(ctx context.Context) error {
+						addr := ":" + webapp.ServerOptions.GrpcPort
+						var err error
+						listener, err = net.Listen("tcp", addr)
+						if err != nil {
+							return fmt.Errorf("listen gRPC on %s: %w", addr, err)
+						}
+						logger.Info("GRPC server starting", zap.String("port", webapp.ServerOptions.GrpcPort))
 						go func() {
-							addr := ":" + webapp.ServerOptions.GrpcPort
-							lis, err := net.Listen("tcp", addr)
-							if err != nil {
-								logger.Error("Failed to listen on GRPC port", zap.Error(err))
-								_ = shutdowner.Shutdown()
-								return
-							}
-							logger.Info("GRPC server starting", zap.String("port", webapp.ServerOptions.GrpcPort))
-							if err := grpcSrv.Serve(lis); err != nil && err != grpc.ErrServerStopped {
+							if err := grpcSrv.Serve(listener); err != nil && err != grpc.ErrServerStopped {
 								logger.Error("GRPC server error", zap.Error(err))
 								_ = shutdowner.Shutdown()
 							}
